@@ -75,7 +75,7 @@ def _ksp_outputs(env, got):
     processing = kotlin_info.annotation_processing
     env.expect.that_bool(processing.enabled).equals(True)
     env.expect.that_str(processing.class_jar.basename).equals(got.label.name + "-kt.jar")
-    env.expect.that_str(processing.source_jar.basename).equals(got.label.name + "-ksp-gensrc.jar")
+    env.expect.that_str(processing.source_jar.basename).equals(got.label.name + "-ksp-kt-gensrc.jar")
     if java_info.outputs.jdeps != kotlin_info.outputs.jdeps:
         env.fail("java_info.outputs.jdeps must equal kotlin_info.outputs.jdeps")
 
@@ -106,7 +106,7 @@ def _test_mixed_outputs(test):
 
 def _ksp_action(env, got):
     """Verify KSP2 action is created with correct mnemonic and JAR (not tree-artifact) outputs."""
-    ksp2 = env.expect.that_target(got).action_named("KotlinKsp2")
+    ksp2 = env.expect.that_target(got).action_named("KotlinKsp")
     for output in ksp2.actual.outputs.to_list():
         if not output.path.endswith(".jar"):
             env.fail("KSP2 output should be a JAR file: %s" % output.path)
@@ -117,20 +117,20 @@ def _test_action(test):
     test.claim(got = got, what = _ksp_action, wants = {})
 
 def _ksp_producer_consumer_edges(env, got):
-    """Verifies the KotlinKsp2 action's producer->consumer edges.
+    """Verifies the KotlinKsp action's producer->consumer edges.
 
-    Checks edges, not mere artifact existence: exactly one KotlinKsp2 action runs, and its generated src/class jars actually reach Kotlin
+    Checks edges, not mere artifact existence: exactly one KotlinKsp action runs, and its generated src/class jars actually reach Kotlin
     compile and the runtime jar fold by basename, mirroring the KspProcessor pipeline-stage
     contract asserted at the pipeline level by pipeline/ksp_stage_test.bzl."""
     got_target = env.expect.that_target(got)
-    ksp2 = got_target.action_named("KotlinKsp2")
+    ksp2 = got_target.action_named("KotlinKsp")
 
     outputs = ksp2.actual.outputs.to_list()
-    gensrc_matches = [o for o in outputs if o.path.endswith("-ksp-gensrc.jar")]
+    gensrc_matches = [o for o in outputs if o.path.endswith("-ksp-kt-gensrc.jar")]
     class_matches = [o for o in outputs if o.path.endswith("-ksp-genclasses.jar")]
     if len(gensrc_matches) != 1 or len(class_matches) != 1:
         env.fail(
-            "KotlinKsp2 should declare exactly one -ksp-gensrc.jar and one -ksp-genclasses.jar " +
+            "KotlinKsp should declare exactly one -ksp-kt-gensrc.jar and one -ksp-genclasses.jar " +
             "output, found gensrc=%d genclasses=%d" % (len(gensrc_matches), len(class_matches)),
         )
         return
@@ -186,16 +186,16 @@ def _test_plugin_empty_options_provider(test):
 
 def _ksp_options_action(env, got):
     """Verify KSP2 action receives --ksp_options in its arguments."""
-    ksp2 = env.expect.that_target(got).action_named("KotlinKsp2")
+    ksp2 = env.expect.that_target(got).action_named("KotlinKsp")
     argv = ksp2.actual.argv
 
     option_args = [a for a in argv if a.startswith("test_key=") or a.startswith("another_key=")]
     if len(option_args) != 2:
-        env.fail("KotlinKsp2 action should have 2 --ksp_options values in argv, got: %s" % option_args)
+        env.fail("KotlinKsp action should have 2 --ksp_options values in argv, got: %s" % option_args)
 
     flag_args = [a for a in argv if a == "--ksp_options"]
     if len(flag_args) != 2:
-        env.fail("KotlinKsp2 action should have 2 --ksp_options flags in argv")
+        env.fail("KotlinKsp action should have 2 --ksp_options flags in argv")
 
 def _test_options_action(test):
     moshi_with_options = _moshi_plugin(test, options = {"another_key": "another_value", "test_key": "test_value"})
@@ -204,7 +204,7 @@ def _test_options_action(test):
 
 def _ksp_opts_action(env, got):
     """Verify per-target ksp_opts reach the KSP2 action and override a plugin option of the same key."""
-    argv = env.expect.that_target(got).action_named("KotlinKsp2").actual.argv
+    argv = env.expect.that_target(got).action_named("KotlinKsp").actual.argv
     options = [argv[i + 1] for i in range(len(argv) - 1) if argv[i] == "--ksp_options"]
     env.expect.that_collection(options).contains_exactly([
         "plugin_key=from_plugin",
@@ -230,7 +230,7 @@ def _test_ksp_opts_action(test):
 def _ksp_javac_excludes_srcjars(env, got):
     """When generates_java=False and Java sources exist, javac must not receive KSP srcjars."""
     env.expect.that_target(got).action_named("Javac").inputs().not_contains_predicate(
-        matching.file_basename_contains("-ksp-gensrc.jar"),
+        matching.file_basename_contains("-ksp-kt-gensrc.jar"),
     )
 
 def _test_javac_excludes_srcjars(test):
@@ -251,7 +251,7 @@ def _test_javac_excludes_srcjars(test):
 def _ksp_javac_includes_srcjars(env, got):
     """When generates_java=True, javac must receive KSP srcjars."""
     env.expect.that_target(got).action_named("Javac").inputs().contains_predicate(
-        matching.file_basename_contains("-ksp-gensrc.jar"),
+        matching.file_basename_contains("-ksp-kt-gensrc.jar"),
     )
 
 def _test_javac_includes_srcjars(test):
@@ -271,7 +271,7 @@ def _test_javac_includes_srcjars(test):
 
 def _ksp_processor_classpath_isolation(env, got):
     """Verify KSP2 processor classpath excludes KAPT processor JARs."""
-    ksp2 = env.expect.that_target(got).action_named("KotlinKsp2")
+    ksp2 = env.expect.that_target(got).action_named("KotlinKsp")
     argv = ksp2.actual.argv
 
     # Collect all --processor_classpath values from argv.

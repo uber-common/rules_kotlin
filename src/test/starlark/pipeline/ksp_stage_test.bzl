@@ -23,18 +23,18 @@ load(
 
 # (i) on a pure-KSP target: KspProcessor's outputs reach their documented consumers. The gensrc/
 # class jars are plain declare_file() artifacts (not predeclared rule outputs), so they're
-# discovered from the KotlinKsp2 action's own outputs rather than addressed as a Want.
+# discovered from the KotlinKsp action's own outputs rather than addressed as a Want.
 def _ksp_stage_reaches_consumers(env, got):
     got_target = env.expect.that_target(got)
 
-    ksp2 = got_target.action_named("KotlinKsp2")
+    ksp2 = got_target.action_named("KotlinKsp")
 
     outputs = ksp2.actual.outputs.to_list()
-    gensrc_matches = [o for o in outputs if o.path.endswith("-ksp-gensrc.jar")]
+    gensrc_matches = [o for o in outputs if o.path.endswith("-ksp-kt-gensrc.jar")]
     class_matches = [o for o in outputs if o.path.endswith("-ksp-genclasses.jar")]
     if len(gensrc_matches) != 1 or len(class_matches) != 1:
         env.fail(
-            "KotlinKsp2 should declare exactly one -ksp-gensrc.jar and one -ksp-genclasses.jar " +
+            "KotlinKsp should declare exactly one -ksp-kt-gensrc.jar and one -ksp-genclasses.jar " +
             "output, found gensrc=%d genclasses=%d" % (len(gensrc_matches), len(class_matches)),
         )
         return
@@ -64,11 +64,11 @@ def _ksp_stage_combined(env, got):
     got_target = env.expect.that_target(got)
 
     got_target.action_named("KotlinKapt")
-    ksp2 = got_target.action_named("KotlinKsp2")
+    ksp2 = got_target.action_named("KotlinKsp")
 
-    gensrc_matches = [o for o in ksp2.actual.outputs.to_list() if o.path.endswith("-ksp-gensrc.jar")]
+    gensrc_matches = [o for o in ksp2.actual.outputs.to_list() if o.path.endswith("-ksp-kt-gensrc.jar")]
     if len(gensrc_matches) != 1:
-        env.fail("KotlinKsp2 should declare exactly one -ksp-gensrc.jar output, found %d" % len(gensrc_matches))
+        env.fail("KotlinKsp should declare exactly one -ksp-kt-gensrc.jar output, found %d" % len(gensrc_matches))
         return
     gensrc_jar = gensrc_matches[0]
 
@@ -110,7 +110,7 @@ replaceable_ksp_library = make_replaceable_stage_rule(
 
 def _ksp_stage_replacement(env, got):
     # The default KSP action must NOT be registered -- the replacement pre-empts it entirely.
-    assert_no_action_named(env, got, "KotlinKsp2")
+    assert_no_action_named(env, got, "KotlinKsp")
 
     env.expect.that_target(got).action_named("KotlinFoldJarsRuntime").inputs().contains_predicate(
         matching.file_basename_equals(env.ctx.file.custom_class_jar.basename),
@@ -146,9 +146,9 @@ def _test_ksp_stage_replacement(test):
     )
 
 # Gate-unmet / inactive-prep cases: no KSP annotation processors, no eligible (Kotlin) sources,
-# and export-only must all register NO KotlinKsp2 action.
+# and export-only must all register NO KotlinKsp action.
 _test_ksp_stage_no_ksp, _test_ksp_stage_no_eligible_srcs, _test_ksp_stage_export_only = gate_unmet_triad(
-    "KotlinKsp2",
+    "KotlinKsp",
     _ksp_stage_moshi,
 )
 

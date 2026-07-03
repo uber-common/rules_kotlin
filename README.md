@@ -329,7 +329,7 @@ The following action mnemonics support workers:
 | Mnemonic | Description |
 | :--- | :--- |
 | `KotlinCompile` | Main Kotlin compilation |
-| `KotlinKsp2` | KSP 2 symbol processing |
+| `KotlinKsp` | KSP 2 symbol processing |
 | `JdepsMerge` | Jdeps file merging |
 
 ## Disabling workers
@@ -338,7 +338,7 @@ To disable persistent workers for a specific mnemonic and fall back to non-worke
 
 ```
 build --strategy=KotlinCompile=local
-build --strategy=KotlinKsp2=local
+build --strategy=KotlinKsp=local
 build --strategy=JdepsMerge=local
 ```
 
@@ -348,7 +348,7 @@ To disable multiplex workers while still using regular persistent workers, set t
 
 ```
 build --experimental_worker_max_multiplex_instances=KotlinCompile=0
-build --experimental_worker_max_multiplex_instances=KotlinKsp2=0
+build --experimental_worker_max_multiplex_instances=KotlinKsp=0
 build --experimental_worker_max_multiplex_instances=JdepsMerge=0
 ```
 

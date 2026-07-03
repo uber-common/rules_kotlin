@@ -1,6 +1,6 @@
 """Analysis tests locking the aggregation-tail contracts: a target's <name>.abi.jar is
 produced by the KotlinFoldJarsAbi fold, <name>.jdeps by the JdepsMerge action, and
-KtJvmInfo.annotation_processing surfaces the KSP-generated <name>-ksp-gensrc.jar."""
+KtJvmInfo.annotation_processing surfaces the KSP-generated <name>-ksp-kt-gensrc.jar."""
 
 load("//kotlin:core.bzl", "kt_ksp_plugin")
 load("//kotlin:jvm.bzl", "kt_jvm_library")
@@ -85,7 +85,7 @@ def _test_annotation_processing_contract(test):
         wants = {
             "gensrc_jar": Want(
                 attr = attr.label(allow_single_file = True),
-                value = got + "-ksp-gensrc.jar",
+                value = got + "-ksp-kt-gensrc.jar",
             ),
         },
     )

@@ -41,7 +41,7 @@ def _assert_kapt_before_ksp_in_runtime_fold(env, got):
 def _plain_library_parity(env, got):
     for mnemonic in ["KotlinCompile", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
-    for mnemonic in ["KotlinKapt", "KotlinKsp2", "Javac"]:
+    for mnemonic in ["KotlinKapt", "KotlinKsp", "Javac"]:
         _assert_absent(env, got, mnemonic)
 
 def _test_it_shared_kapt_ksp_pipeline_parity_plain(test):
@@ -59,7 +59,7 @@ def _test_it_shared_kapt_ksp_pipeline_parity_plain(test):
 def _srcjar_library_parity(env, got):
     for mnemonic in ["KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
-    for mnemonic in ["KotlinKapt", "KotlinKsp2"]:
+    for mnemonic in ["KotlinKapt", "KotlinKsp"]:
         _assert_absent(env, got, mnemonic)
 
 def _test_it_shared_kapt_ksp_pipeline_parity_srcjar(test):
@@ -90,7 +90,7 @@ rm ParitySrcjarSource.kt
 def _kapt_only_parity(env, got):
     for mnemonic in ["KotlinKapt", "KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
-    _assert_absent(env, got, "KotlinKsp2")
+    _assert_absent(env, got, "KotlinKsp")
 
 def _test_it_shared_kapt_ksp_pipeline_parity_kapt_only(test):
     test.claim(
@@ -105,7 +105,7 @@ def _test_it_shared_kapt_ksp_pipeline_parity_kapt_only(test):
 def _kapt_resources_only_parity(env, got):
     for mnemonic in ["KotlinKapt", "KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
-    _assert_absent(env, got, "KotlinKsp2")
+    _assert_absent(env, got, "KotlinKsp")
 
 def _test_it_shared_kapt_ksp_pipeline_parity_kapt_resources_only(test):
     test.claim(
@@ -117,7 +117,7 @@ def _test_it_shared_kapt_ksp_pipeline_parity_kapt_resources_only(test):
 # KSP-only: //src/test/data/jvm/ksp:ksp_kotlin_resources (moshi KSP, Kotlin-only srcs,
 # generates_java defaults False so Javac does not run).
 def _ksp_only_parity(env, got):
-    for mnemonic in ["KotlinKsp2", "KotlinCompile", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
+    for mnemonic in ["KotlinKsp", "KotlinCompile", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
     for mnemonic in ["KotlinKapt", "Javac"]:
         _assert_absent(env, got, mnemonic)
@@ -132,7 +132,7 @@ def _test_it_shared_kapt_ksp_pipeline_parity_ksp_only(test):
 # Java-only consumer: //src/test/data/jvm/ksp:ksp_only_java (autoservice KSP + a real .java src,
 # so Javac runs regardless of the KSP generates_java flag).
 def _java_consumer_parity(env, got):
-    for mnemonic in ["KotlinKsp2", "KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
+    for mnemonic in ["KotlinKsp", "KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
     _assert_absent(env, got, "KotlinKapt")
 
@@ -146,7 +146,7 @@ def _test_it_shared_kapt_ksp_pipeline_parity_java_only(test):
 # Combined KAPT+KSP: //src/test/data/jvm/ksp:coffee_lib (dagger/moshi/autoservice KSP +
 # autovalue KAPT). Both phases run, each exactly once, preserving KAPT-before-KSP fold order.
 def _combined_kapt_ksp_parity(env, got):
-    for mnemonic in ["KotlinKapt", "KotlinKsp2", "KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
+    for mnemonic in ["KotlinKapt", "KotlinKsp", "KotlinCompile", "Javac", "KotlinFoldJarsAbi", "KotlinFoldJarsRuntime", "JdepsMerge"]:
         _assert_exactly_once(env, got, mnemonic)
     _assert_kapt_before_ksp_in_runtime_fold(env, got)
 
@@ -165,7 +165,7 @@ def _export_only_parity(env, got):
     for mnemonic in [
         "KotlinCompile",
         "KotlinKapt",
-        "KotlinKsp2",
+        "KotlinKsp",
         "Javac",
         "KotlinFoldJarsAbi",
         "KotlinFoldJarsRuntime",

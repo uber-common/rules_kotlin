@@ -118,7 +118,7 @@ def _test_ksp_phase_contract(test):
             ),
             "gensrc_jar": Want(
                 attr = attr.label(allow_single_file = True),
-                value = got + "-ksp-gensrc.jar",
+                value = got + "-ksp-kt-gensrc.jar",
             ),
         },
     )
