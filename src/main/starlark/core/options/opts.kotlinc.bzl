@@ -70,6 +70,11 @@ def _map_compiler_plugin_order_to_flag(values):
         args.append("-Xcompiler-plugin-order=%s" % constraint)
     return args
 
+def _map_cache_salt_to_flag(value):
+    if not value:
+        return None
+    return ["-opt-in=rules_kotlin.cache.salt.%s" % value]
+
 def _map_backend_threads_to_flag(n):
     if n == 1:
         return None
@@ -101,6 +106,15 @@ def _map_xxlanguage_to_flag(values):
     return ["-XXLanguage:%s" % v for v in values]
 
 _KOPTS_ALL = {
+    "cache_salt": struct(
+        args = dict(
+            default = "",
+            doc = "Opaque salt value to invalidate the KotlinCompile action cache. Changing this value forces recompilation without affecting behavior.",
+        ),
+        type = attr.string,
+        value_to_flag = None,
+        map_value_to_flag = _map_cache_salt_to_flag,
+    ),
     "api_version": struct(
         flag = "-api-version",
         args = dict(
