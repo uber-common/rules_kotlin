@@ -202,6 +202,31 @@ def _test_options_action(test):
     got = _ksp_lib(test, [moshi_with_options])
     test.claim(got = got, what = _ksp_options_action, wants = {})
 
+def _ksp_opts_action(env, got):
+    """Verify per-target ksp_opts reach the KSP2 action and override a plugin option of the same key."""
+    argv = env.expect.that_target(got).action_named("KotlinKsp2").actual.argv
+    options = [argv[i + 1] for i in range(len(argv) - 1) if argv[i] == "--ksp_options"]
+    env.expect.that_collection(options).contains_exactly([
+        "plugin_key=from_plugin",
+        "room.schemaLocation=/tmp/schemas",
+        "shared_key=from_target",
+    ])
+
+def _test_ksp_opts_action(test):
+    moshi = _moshi_plugin(test, options = {"plugin_key": "from_plugin", "shared_key": "from_plugin"})
+    got = test.got(
+        kt_jvm_library,
+        name = "got",
+        srcs = [test.artifact("TestModel.kt")],
+        plugins = [moshi],
+        ksp_opts = {"room.schemaLocation": "/tmp/schemas", "shared_key": "from_target"},
+        deps = [
+            "@kotlin_rules_maven_test//:com_squareup_moshi_moshi",
+            "@kotlin_rules_maven_test//:com_squareup_moshi_moshi_kotlin",
+        ],
+    )
+    test.claim(got = got, what = _ksp_opts_action, wants = {})
+
 def _ksp_javac_excludes_srcjars(env, got):
     """When generates_java=False and Java sources exist, javac must not receive KSP srcjars."""
     env.expect.that_target(got).action_named("Javac").inputs().not_contains_predicate(
@@ -311,6 +336,7 @@ def test_suite(name):
         test_plugin_options_provider = _test_plugin_options_provider,
         test_plugin_empty_options_provider = _test_plugin_empty_options_provider,
         test_options_action = _test_options_action,
+        test_ksp_opts_action = _test_ksp_opts_action,
         test_javac_excludes_srcjars = _test_javac_excludes_srcjars,
         test_javac_includes_srcjars = _test_javac_includes_srcjars,
         test_processor_classpath_isolation = _test_processor_classpath_isolation,
