@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-load("@rules_java//java:defs.bzl", "java_binary", "java_import")
+load("@rules_java//java:defs.bzl", "java_binary", "java_import", "java_plugin")
 load("//kotlin/compiler:compiler.bzl", "KOTLIN_STDLIBS")
 load("//third_party:jarjar.bzl", "jar_jar")
 
@@ -22,6 +22,17 @@ java_import(
     name = "worker",
     jars = ["rules_kotlin.jar"],
     visibility = ["//src:__subpackages__"],
+)
+
+java_import(
+    name = "kaptish-lib",
+    jars = ["kaptish.jar"],
+)
+
+java_plugin(
+    name = "kaptish",
+    visibility = ["//visibility:public"],
+    deps = [":kaptish-lib"],
 )
 
 alias(

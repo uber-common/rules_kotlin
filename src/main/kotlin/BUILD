@@ -40,6 +40,12 @@ alias(
 )
 
 alias(
+    name = "kaptish",
+    actual = "//src/main/kotlin/io/bazel/kotlin/plugin/kaptish",
+    visibility = ["//visibility:public"],
+)
+
+alias(
     name = "ksp2_invoker",
     actual = "//src/main/kotlin/io/bazel/kotlin/ksp2",
     visibility = ["//visibility:public"],
@@ -71,6 +77,8 @@ release_archive(
     package_dir = "src/main/kotlin",  # explicitly set the package directory, as there are no parent release_archives.
     src_map = {
         "BUILD.release.bazel": "BUILD.bazel",
+        # Kaptish runs inside javac, so it ships as its own jar instead of in rules_kotlin.jar.
+        "//src/main/kotlin/io/bazel/kotlin/plugin/kaptish:libkaptish-lib.jar": "kaptish.jar",
     },
     deps = [
         "//src/main/kotlin/io/bazel/kotlin/compiler:pkg",

@@ -36,6 +36,7 @@ register_toolchains("//:custom_toolchain")
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo", "java_common")
+load("@rules_java//java/common:java_plugin_info.bzl", "JavaPluginInfo")
 load("//kotlin/internal:btapi_runtime.bzl", "BtapiRuntimeInfo")
 load(
     "//kotlin/internal:defs.bzl",
@@ -124,6 +125,8 @@ def _kotlin_toolchain_impl(ctx):
         empty_jar = ctx.file._empty_jar,
         empty_jdeps = ctx.file._empty_jdeps,
         jacocorunner = ctx.attr.jacocorunner,
+        experimental_kaptish_enabled = ctx.attr.experimental_kaptish_enabled,
+        kaptish_plugin = ctx.attr.kaptish_plugin,
         experimental_kover_enabled = ctx.attr.experimental_kover_enabled,
         experimental_kover_agent = ctx.file.experimental_kover_agent,
         experimental_kover_exclude = ctx.attr.experimental_kover_exclude,
@@ -188,6 +191,12 @@ _kt_toolchain = rule(
         ),
         "experimental_build_tools_api": attr.bool(
             doc = "Enables experimental support for Build Tools API integration",
+            default = False,
+        ),
+        "experimental_kaptish_enabled": attr.bool(
+            doc = """Enable Kaptish for annotation processing. Compiles Kotlin first,
+            then injects compiled classes into javac's AP phase. 1.75-2x faster than KAPT.
+            Disable per-target with tag `kaptish_disabled`.""",
             default = False,
         ),
         "experimental_kover_agent": attr.label(
@@ -332,6 +341,12 @@ _kt_toolchain = rule(
                 "28",
             ],
         ),
+        "kaptish_plugin": attr.label(
+            doc = "The javac plugin that injects the compiled Kotlin classes into annotation processing under Kaptish",
+            default = Label("//src/main/kotlin:kaptish"),
+            providers = [JavaPluginInfo],
+            cfg = "exec",
+        ),
         "kotlin_home": attr.label(
             doc = "the filegroup defining the kotlin home",
             default = Label("@" + _KT_COMPILER_REPO + "//:home"),
@@ -461,6 +476,7 @@ def define_kt_toolchain(
         supports_path_mapping = None,
         experimental_build_tools_api = None,
         btapi_runtime = None,
+        experimental_kaptish_enabled = None,
         experimental_kover_enabled = False,
         experimental_kover_agent = None,
         experimental_kover_exclude = None,
@@ -541,6 +557,7 @@ def define_kt_toolchain(
         experimental_reduce_classpath_mode = experimental_reduce_classpath_mode,
         experimental_build_tools_api = experimental_build_tools_api,
         btapi_runtime = btapi_runtime,
+        experimental_kaptish_enabled = experimental_kaptish_enabled,
         experimental_kover_enabled = experimental_kover_enabled,
         experimental_kover_agent = experimental_kover_agent,
         experimental_kover_exclude = experimental_kover_exclude,

@@ -49,6 +49,11 @@ load(
     _jvm_deps_utils = "jvm_deps_utils",
 )
 load(
+    "//kotlin/internal/jvm:kaptish.bzl",
+    "create_kaptish_placeholder",
+    "is_kaptish_enabled",
+)
+load(
     "//kotlin/internal/jvm:kover.bzl",
     _is_kover_enabled = "is_kover_enabled",
 )
@@ -899,6 +904,9 @@ def _prepare_compile_inputs(
 
     has_kt_sources = bool(srcs.kt or srcs.src_jars)
 
+    # Kaptish skips KAPT: javac runs the annotation processors on the compiled Kotlin classes.
+    use_kaptish = is_kaptish_enabled(ctx, toolchains, has_kt_sources, bool(annotation_processors))
+
     return struct(
         ctx = ctx,
         rule_kind = rule_kind,
@@ -915,6 +923,7 @@ def _prepare_compile_inputs(
         outputs = outputs,
         extra_resources = extra_resources,
         has_kt_sources = has_kt_sources,
+        use_kaptish = use_kaptish,
     )
 
 def _phase_ksp(prep):
@@ -939,7 +948,7 @@ def _phase_ksp(prep):
 
 def _phase_kapt(prep):
     """Runs the KAPT compile phase; returns struct(ap_generated_src_jar, kapt_generated_stub_jar, kapt_generated_class_jar), fields None when inactive."""
-    if not (prep.has_kt_sources and prep.annotation_processors):
+    if not (prep.has_kt_sources and prep.annotation_processors) or prep.use_kaptish:
         return struct(
             ap_generated_src_jar = None,
             kapt_generated_stub_jar = None,
@@ -981,6 +990,7 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
     outputs = prep.outputs
     extra_resources = prep.extra_resources
     has_kt_sources = prep.has_kt_sources
+    use_kaptish = prep.use_kaptish
 
     # Fresh, stage-owned lists -- never append to a caller-owned list; kapt's class jar precedes ksp's.
     generated_kapt_src_jars = [kapt_result.ap_generated_src_jar] if kapt_result.ap_generated_src_jar else []
@@ -1052,7 +1062,8 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
     # If there is Java source or KAPT/KSP generated Java source compile that Java and fold it into
     # the final ABI jar. Otherwise just use the KT ABI jar as final ABI jar.
     ksp_generated_java_src_jars = generated_ksp_src_jars and is_ksp_processor_generating_java(ctx.attr.plugins)
-    if srcs.java or generated_kapt_src_jars or srcs.src_jars or ksp_generated_java_src_jars:
+    # Under Kaptish, javac also runs for a Kotlin-only target, to run the annotation processors.
+    if srcs.java or generated_kapt_src_jars or srcs.src_jars or ksp_generated_java_src_jars or use_kaptish:
         if has_kt_sources and (not annotation_processors or not srcs.kt):
             # The Java half needs the full Kotlin output. Kotlin-only targets
             # have no consumer for this JavaInfo.
@@ -1061,9 +1072,29 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
         javac_options = ctx.attr.javac_opts[JavacOptions] if ctx.attr.javac_opts else toolchains.kt.javac_options
         javac_opts = []
 
-        # Kotlin takes care of annotation processing. Note that JavaBuilder "discovers"
-        # annotation processors in `deps` also.
-        if len(srcs.kt) > 0 and not javac_options.no_proc:
+        java_sources = list(srcs.java)
+        annotation_processor_additional_inputs = []
+        kaptish_deps = []
+        kaptish_plugins = []
+        if use_kaptish:
+            # javac needs at least one Java source to run annotation processing.
+            if not srcs.java:
+                java_sources.append(create_kaptish_placeholder(ctx))
+
+            # Keep the Kotlin compile jar (the ABI jar when enabled) on javac's classpath so
+            # processors can resolve the Kotlin types whose names Kaptish injects.
+            kaptish_deps = [JavaInfo(compile_jar = kt_compile_jar, output_jar = kt_runtime_jar, neverlink = True)]
+
+            # The kaptish javac Plugin goes on the processorpath (JavaPluginInfo) and runs with
+            # -Xplugin:Kaptish. The full Kotlin jar, read only to discover class names, is passed
+            # with -XD, not as a -Xplugin argument: JavaBuilder splits javacopts on whitespace.
+            kaptish_plugins = [toolchains.kt.kaptish_plugin[JavaPluginInfo]]
+            annotation_processor_additional_inputs = [kt_runtime_jar]
+            javac_opts.append("-Xplugin:Kaptish")
+            javac_opts.append("-XDkaptishSelfjar=" + kt_runtime_jar.path)
+        elif len(srcs.kt) > 0 and not javac_options.no_proc:
+            # Kotlin takes care of annotation processing. Note that JavaBuilder "discovers"
+            # annotation processors in `deps` also.
             javac_opts.append("-proc:none")
 
         # The Kotlin compiler reads .kt sources as hard-coded UTF-8
@@ -1109,12 +1140,13 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
 
         java_info = java_common.compile(
             ctx,
-            source_files = srcs.java,
+            annotation_processor_additional_inputs = annotation_processor_additional_inputs,
+            source_files = java_sources,
             source_jars = generated_kapt_src_jars + srcs.src_jars + (generated_ksp_src_jars if ksp_generated_java_src_jars else []),
             output = ctx.actions.declare_file(ctx.label.name + "-java.jar"),
-            deps = compile_deps.deps + kt_stubs_for_java + [p[JavaInfo] for p in ctx.attr.plugins if JavaInfo in p],
+            deps = compile_deps.deps + kt_stubs_for_java + [p[JavaInfo] for p in ctx.attr.plugins if JavaInfo in p] + kaptish_deps,
             java_toolchain = toolchains.java,
-            plugins = _plugin_mappers.targets_to_annotation_processors_java_plugin_info(ctx.attr.plugins) + [ctx.attr._java_plugins[JavaPluginInfo]],
+            plugins = _plugin_mappers.targets_to_annotation_processors_java_plugin_info(ctx.attr.plugins) + [ctx.attr._java_plugins[JavaPluginInfo]] + kaptish_plugins,
             javac_opts = javac_opts,
             neverlink = getattr(ctx.attr, "neverlink", False),
             strict_deps = toolchains.kt.experimental_strict_kotlin_deps,
@@ -1179,6 +1211,8 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
         )
 
     generated_src_jars = generated_kapt_src_jars + generated_ksp_src_jars
+    if use_kaptish and ap_generated_src_jar:
+        generated_src_jars.append(ap_generated_src_jar)
 
     # If this rule has any resources declared setup a singlejar action to turn them into a jar.
     if len(ctx.files.resources) + len(extra_resources) > 0:
@@ -1253,6 +1287,7 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
                 jdeps = output_jdeps,
                 jars = [struct(
                     class_jar = output_jar,
+                    generated_src_jars = generated_src_jars,
                     ijar = compile_jar,
                     source_jars = [source_jar],
                 )],
