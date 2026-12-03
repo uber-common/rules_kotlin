@@ -16,6 +16,7 @@ _EXPECTED_PASSTHROUGH_FLAGS = [
     "-Xreport-all-warnings",
     "-Xwhen-guards",
     "-XXLanguage:+WhenGuards",
+    "-Xname-based-destructuring=name-mismatch",
 ]
 
 def _kotlin_compile_action(env):
@@ -91,6 +92,7 @@ def _kotlinc_options_contents():
         tags = ["manual"],
         x_allow_kotlin_package = True,
         x_allow_unstable_dependencies = True,
+        x_name_based_destructuring = "name-mismatch",
         x_render_internal_diagnostic_names = True,
         x_report_all_warnings = True,
         x_when_guards = True,
