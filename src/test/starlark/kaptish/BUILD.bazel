@@ -15,11 +15,12 @@
 load("@rules_java//java:defs.bzl", "java_plugin")
 load("//kotlin:core.bzl", "define_kt_toolchain")
 load("//kotlin:jvm.bzl", "kt_jvm_library")
-load(":kaptish_test.bzl", "kaptish_generated_sources_test", "kaptish_replaces_kapt_test")
+load(":kaptish_test.bzl", "kaptish_generated_sources_test", "kaptish_javac_sees_kotlin_abi_test", "kaptish_replaces_kapt_test")
 
 define_kt_toolchain(
     name = "kaptish_toolchain",
     experimental_kaptish_enabled = True,
+    experimental_use_abi_jars = True,
 )
 
 java_plugin(
@@ -56,10 +57,16 @@ kaptish_replaces_kapt_test(
     target_under_test = ":kaptish_kotlin_only_lib",
 )
 
+kaptish_javac_sees_kotlin_abi_test(
+    name = "kaptish_javac_sees_kotlin_abi_test",
+    target_under_test = ":kaptish_kotlin_only_lib",
+)
+
 test_suite(
     name = "kaptish_tests",
     tests = [
         ":kaptish_generated_sources_test",
+        ":kaptish_javac_sees_kotlin_abi_test",
         ":kaptish_replaces_kapt_test",
     ],
 )

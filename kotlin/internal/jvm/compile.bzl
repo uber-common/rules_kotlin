@@ -1064,26 +1064,25 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
     ksp_generated_java_src_jars = generated_ksp_src_jars and is_ksp_processor_generating_java(ctx.attr.plugins)
     # Under Kaptish, javac also runs for a Kotlin-only target, to run the annotation processors.
     if srcs.java or generated_kapt_src_jars or srcs.src_jars or ksp_generated_java_src_jars or use_kaptish:
-        if has_kt_sources and (not annotation_processors or not srcs.kt):
-            # The Java half needs the full Kotlin output. Kotlin-only targets
-            # have no consumer for this JavaInfo.
-            kt_stubs_for_java.append(JavaInfo(compile_jar = kt_runtime_jar, output_jar = kt_runtime_jar, neverlink = True))
+        if has_kt_sources:
+            # Always give the Java half the Kotlin output, including when annotation processors
+            # are present. Java sources can use Kotlin members the ABI jar strips, so they compile
+            # against the full output (upstream #1731, #1733). Under Kaptish the processors inspect
+            # the Kotlin classes through javac's classpath, and they must see the ABI: processors
+            # such as Motif reject the private fields of the full output.
+            kt_java_compile_jar = kt_compile_jar if use_kaptish else kt_runtime_jar
+            kt_stubs_for_java.append(JavaInfo(compile_jar = kt_java_compile_jar, output_jar = kt_runtime_jar, neverlink = True))
 
         javac_options = ctx.attr.javac_opts[JavacOptions] if ctx.attr.javac_opts else toolchains.kt.javac_options
         javac_opts = []
 
         java_sources = list(srcs.java)
         annotation_processor_additional_inputs = []
-        kaptish_deps = []
         kaptish_plugins = []
         if use_kaptish:
             # javac needs at least one Java source to run annotation processing.
             if not srcs.java:
                 java_sources.append(create_kaptish_placeholder(ctx))
-
-            # Keep the Kotlin compile jar (the ABI jar when enabled) on javac's classpath so
-            # processors can resolve the Kotlin types whose names Kaptish injects.
-            kaptish_deps = [JavaInfo(compile_jar = kt_compile_jar, output_jar = kt_runtime_jar, neverlink = True)]
 
             # The kaptish javac Plugin goes on the processorpath (JavaPluginInfo) and runs with
             # -Xplugin:Kaptish. The full Kotlin jar, read only to discover class names, is passed
@@ -1144,7 +1143,7 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
             source_files = java_sources,
             source_jars = generated_kapt_src_jars + srcs.src_jars + (generated_ksp_src_jars if ksp_generated_java_src_jars else []),
             output = ctx.actions.declare_file(ctx.label.name + "-java.jar"),
-            deps = compile_deps.deps + kt_stubs_for_java + [p[JavaInfo] for p in ctx.attr.plugins if JavaInfo in p] + kaptish_deps,
+            deps = compile_deps.deps + kt_stubs_for_java + [p[JavaInfo] for p in ctx.attr.plugins if JavaInfo in p],
             java_toolchain = toolchains.java,
             plugins = _plugin_mappers.targets_to_annotation_processors_java_plugin_info(ctx.attr.plugins) + [ctx.attr._java_plugins[JavaPluginInfo]] + kaptish_plugins,
             javac_opts = javac_opts,

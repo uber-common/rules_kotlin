@@ -69,3 +69,25 @@ kaptish_replaces_kapt_test = analysistest.make(
         ],
     },
 )
+
+def _kaptish_javac_sees_kotlin_abi_test_impl(ctx):
+    """Under Kaptish, javac compiles against the Kotlin ABI jar, so processors see no private members."""
+    env = analysistest.begin(ctx)
+    javac = [a for a in analysistest.target_actions(env) if a.mnemonic == "Javac"]
+    asserts.equals(env, 1, len(javac), "expected one Javac action")
+    inputs = [f.basename for f in javac[0].inputs.to_list()]
+    asserts.true(
+        env,
+        "kaptish_kotlin_only_lib-kt.abi.jar" in inputs,
+        "Kaptish javac must get the Kotlin ABI jar, got: %s" % [i for i in inputs if "-kt" in i],
+    )
+    return analysistest.end(env)
+
+kaptish_javac_sees_kotlin_abi_test = analysistest.make(
+    _kaptish_javac_sees_kotlin_abi_test_impl,
+    config_settings = {
+        "//command_line_option:extra_toolchains": [
+            "//src/test/starlark/kaptish:kaptish_toolchain",
+        ],
+    },
+)
