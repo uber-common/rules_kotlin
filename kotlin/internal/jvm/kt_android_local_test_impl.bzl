@@ -114,6 +114,12 @@ def _process_resources(ctx, java_package, manifest_ctx, **_unused_sub_ctxs):
         value = resources_ctx,
     )
 
+# rules_android releases before the CoverageProcessor stage handle coverage inside their JvmProcessor.
+# With those, _process_jvm runs _process_coverage itself, which then does what that JvmProcessor did.
+_HAS_COVERAGE_PROCESSOR = "CoverageProcessor" in _BASE_PROCESSORS
+_JACOCO_RUNNER_CLASS = "com.google.testing.coverage.JacocoCoverageRunner"
+_TEST_RUNNER_CLASS = "com.google.testing.junit.runner.BazelTestRunner"
+
 def _process_coverage(ctx, **sub_ctxs):
     if ctx.configuration.coverage_enabled and _is_kover_enabled(ctx):
         runtime = _create_kover_runtime(ctx)
@@ -126,6 +132,19 @@ def _process_coverage(ctx, **sub_ctxs):
                 additional_jvm_flags = runtime.jvm_flags,
             ),
             runfiles = ctx.runfiles(files = [runtime.agent], transitive_files = runtime.report_runfiles),
+        )
+
+    if not _HAS_COVERAGE_PROCESSOR:
+        coverage_enabled = ctx.configuration.coverage_enabled
+        jacocorunner = ctx.toolchains[_TOOLCHAIN_TYPE].jacocorunner or _get_android_toolchain(ctx).jacocorunner
+        return _ProviderInfo(
+            name = "coverage_ctx",
+            value = struct(
+                deps = [jacocorunner] if coverage_enabled else [],
+                java_start_class = _JACOCO_RUNNER_CLASS if coverage_enabled else _TEST_RUNNER_CLASS,
+                coverage_start_class = _TEST_RUNNER_CLASS if coverage_enabled else None,
+                additional_jvm_flags = [],
+            ),
         )
 
     coverage = _BASE_PROCESSORS["CoverageProcessor"](ctx, **sub_ctxs)
@@ -146,9 +165,15 @@ def _process_coverage(ctx, **sub_ctxs):
         runfiles = getattr(coverage, "runfiles", None),
     )
 
-def _process_jvm(ctx, resources_ctx, coverage_ctx, **_unused_sub_ctxs):
+def _process_jvm(ctx, resources_ctx, coverage_ctx = None, **sub_ctxs):
     """Custom JvmProcessor that handles Kotlin compilation
     """
+    coverage_runfiles = None
+    if coverage_ctx == None:
+        # The rules_android pipeline has no CoverageProcessor stage.
+        coverage = _process_coverage(ctx, resources_ctx = resources_ctx, **sub_ctxs)
+        coverage_ctx = coverage.value
+        coverage_runfiles = getattr(coverage, "runfiles", None)
     _compile.verify_associates_not_duplicated_in_deps(deps = getattr(ctx.attr, "deps", []), associate_deps = getattr(ctx.attr, "associates", []))
 
     outputs = struct(jar = ctx.outputs.jar, srcjar = ctx.actions.declare_file(ctx.label.name + "-src.jar"))
@@ -220,14 +245,14 @@ def _process_jvm(ctx, resources_ctx, coverage_ctx, **_unused_sub_ctxs):
             android_properties_file = ctx.file.robolectric_properties_file.short_path,
             additional_jvm_flags = jvm_flags,
         ),
-        runfiles = ctx.runfiles(files = runfiles),
+        runfiles = ctx.runfiles(files = runfiles).merge(coverage_runfiles or ctx.runfiles()),
     )
 
 PROCESSORS = _processing_pipeline.replace(
     _BASE_PROCESSORS,
     ResourceProcessor = _process_resources,
-    CoverageProcessor = _process_coverage,
     JvmProcessor = _process_jvm,
+    **({"CoverageProcessor": _process_coverage} if _HAS_COVERAGE_PROCESSOR else {})
 )
 
 _PROCESSING_PIPELINE = _processing_pipeline.make_processing_pipeline(
