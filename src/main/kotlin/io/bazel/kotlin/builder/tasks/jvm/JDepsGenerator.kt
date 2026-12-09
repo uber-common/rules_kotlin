@@ -67,7 +67,6 @@ object JDepsGenerator {
       task.outputs.jdeps,
       jdepsOf(
         task.info.label,
-        task.inputs.directDependenciesList,
         explicitJars,
         sourceDependencies.flatMapTo(LinkedHashSet()) { it.implicitJars },
       ),
@@ -129,15 +128,15 @@ object JDepsGenerator {
 }
 
 /**
- * The jdeps of a compilation: the direct dependencies no source uses, the jars the sources use
- * explicitly, and the ones they need only implicitly, e.g. for a supertype. The builder writes
+ * The jdeps of a compilation: the jars the sources use explicitly, and the ones they need only
+ * implicitly, e.g. for a supertype. Direct dependencies no source uses are left out, to keep the
+ * jdeps small. The builder writes
  * them from the dependencies of each source, see
  * [io.bazel.kotlin.builder.utils.jars.SourceDependenciesFile], so that a compilation of some of
  * the sources writes the bytes a compilation of all of them writes.
  */
 fun jdepsOf(
   label: String,
-  directDependencies: List<String>,
   explicitJars: Collection<String>,
   implicitJars: Collection<String>,
 ): Deps.Dependencies {
@@ -152,10 +151,7 @@ fun jdepsOf(
     .setPath(jar)
     .build()
   val dependencies =
-    directDependencies.distinct().filterNot(explicit::contains).map {
-      dependency(Deps.Dependency.Kind.UNUSED, it)
-    } +
-      explicit.map { dependency(Deps.Dependency.Kind.EXPLICIT, it) } +
+    explicit.map { dependency(Deps.Dependency.Kind.EXPLICIT, it) } +
       implicitJars.distinct().filterNot(explicit::contains).map {
         dependency(Deps.Dependency.Kind.IMPLICIT, it)
       }
@@ -163,7 +159,6 @@ fun jdepsOf(
     .newBuilder()
     .setSuccess(true)
     .setRuleLabel(label)
-    // A stable sort: a direct dependency only used implicitly lists as unused, then implicit.
     .addAllDependency(dependencies.sortedBy { it.path })
     .build()
 }

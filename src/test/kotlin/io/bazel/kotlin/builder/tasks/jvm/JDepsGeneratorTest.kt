@@ -9,19 +9,17 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class JDepsGeneratorTest {
   private fun kindsByPath(
-    directDependencies: List<String>,
     explicitJars: List<String>,
     implicitJars: List<String>,
   ): List<Pair<String, Kind>> =
-    jdepsOf("//pkg:target", directDependencies, explicitJars, implicitJars)
+    jdepsOf("//pkg:target", explicitJars, implicitJars)
       .dependencyList
       .map { it.path to it.kind }
 
   @Test
-  fun `jdeps list the unused direct dependencies and the used jars sorted by path`() {
+  fun `jdeps list the used jars sorted by path`() {
     assertThat(
       kindsByPath(
-        directDependencies = listOf("d.jar", "a.jar", "d.jar"),
         explicitJars = listOf("c.jar", "a.jar"),
         implicitJars = listOf("b.jar", "c.jar"),
       ),
@@ -29,24 +27,12 @@ class JDepsGeneratorTest {
       "a.jar" to Kind.EXPLICIT,
       "b.jar" to Kind.IMPLICIT,
       "c.jar" to Kind.EXPLICIT,
-      "d.jar" to Kind.UNUSED,
     ).inOrder()
   }
 
   @Test
-  fun `a direct dependency used only implicitly lists as unused, then implicit`() {
-    assertThat(
-      kindsByPath(
-        directDependencies = listOf("a.jar"),
-        explicitJars = emptyList(),
-        implicitJars = listOf("a.jar"),
-      ),
-    ).containsExactly("a.jar" to Kind.UNUSED, "a.jar" to Kind.IMPLICIT).inOrder()
-  }
-
-  @Test
   fun `jdeps record the label and success`() {
-    val jdeps = jdepsOf("//pkg:target", emptyList(), emptyList(), emptyList())
+    val jdeps = jdepsOf("//pkg:target", emptyList(), emptyList())
 
     assertThat(jdeps.ruleLabel).isEqualTo("//pkg:target")
     assertThat(jdeps.success).isTrue()

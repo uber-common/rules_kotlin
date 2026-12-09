@@ -345,7 +345,7 @@ class KotlinBuilderJvmJdepsTest(private val enableK2Compiler: Boolean) {
 
 
   @Test
-  fun `unused dependency listed`() {
+  fun `unused dependency not listed`() {
     val dependentTarget = runJdepsCompileTask { c: KotlinJvmTestBuilder.TaskBuilder ->
       c.addSource(
         "AClass.kt",
@@ -371,7 +371,6 @@ class KotlinBuilderJvmJdepsTest(private val enableK2Compiler: Boolean) {
     val expected = Deps.Dependencies.newBuilder()
       .setRuleLabel("//:dependingTarget")
       .setSuccess(true)
-      .addUnusedDep(dependentTarget.singleCompileJar())
       .buildSorted()
     assertThat(jdeps).isEqualTo(expected)
   }
@@ -415,7 +414,6 @@ class KotlinBuilderJvmJdepsTest(private val enableK2Compiler: Boolean) {
     val expected = Deps.Dependencies.newBuilder()
       .setRuleLabel("//:dependingTarget")
       .setSuccess(true)
-      .addUnusedDep(dependentTarget.singleCompileJar())
       .buildSorted()
     assertThat(jdeps).isEqualTo(expected)
   }
@@ -2140,11 +2138,6 @@ class KotlinBuilderJvmJdepsTest(private val enableK2Compiler: Boolean) {
 
   private fun Deps.Dependencies.Builder.addImplicitDep(depPath: String): Deps.Dependencies.Builder {
     addDependency(Deps.Dependency.newBuilder().setPath(depPath).setKind(Deps.Dependency.Kind.IMPLICIT))
-    return this
-  }
-
-  private fun Deps.Dependencies.Builder.addUnusedDep(depPath: String): Deps.Dependencies.Builder {
-    addDependency(Deps.Dependency.newBuilder().setPath(depPath).setKind(Deps.Dependency.Kind.UNUSED))
     return this
   }
 
