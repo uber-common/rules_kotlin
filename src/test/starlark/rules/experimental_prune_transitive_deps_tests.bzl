@@ -215,8 +215,9 @@ def _javac_inputs_assertions_(env, target):
             action.inputs().not_contains_predicate(matching.file_basename_equals(f.basename))
 
 def _make_javac_classpath_test(setting_value, not_want_transitive):
-    """The javac half of a mixed kt/java target must compile against the same (pruned or full)
-    classpath as the Kotlin half."""
+    """The javac half of a mixed kt/java target compiles against the full transitive classpath,
+    whether or not experimental_prune_transitive_deps prunes the Kotlin half (upstream #1702 is
+    reverted in this fork)."""
 
     def _case(test):
         (dependency_a_trans_dep_jar, dependency_a, main_target_library) = arrange(
@@ -255,6 +256,6 @@ def experimental_prune_transitive_deps_tests(name):
         enabled_keep_maven_repository = _test_classpath_experimental_prune_transitive_deps_keep_maven_repository,
         enabled_prune_unmatched_maven_repository = _test_classpath_experimental_prune_transitive_deps_prune_unmatched_maven_repository,
         disabled = _test_classpath_experimental_prune_transitive_deps_False,
-        javac_enabled = _make_javac_classpath_test(True, True),
+        javac_enabled = _make_javac_classpath_test(True, False),
         javac_disabled = _make_javac_classpath_test(False, False),
     )

@@ -85,19 +85,9 @@ def _jvm_deps(ctx, toolchains, associate_deps, deps = [], deps_java_infos = [], 
             if not _sets.contains(associates.abi_jar_set, jar)
         ])
 
-    # The deps the Java half compiles against
-    if prune_transitive_deps:
-        java_deps = [
-            JavaInfo(output_jar = jar, compile_jar = jar, deps = [], neverlink = True)
-            for jar in compile_jars.to_list()
-        ]
-    else:
-        java_deps = dep_infos
-
     return struct(
         module_name = associates.module_name,
         deps = dep_infos,
-        java_deps = java_deps,
         exports = [_java_info(d) for d in exports],
         associate_jars = associates.jars,
         compile_jars = compile_jars,
