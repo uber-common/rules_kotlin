@@ -5,10 +5,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
-/** The jars one source file uses. */
+/**
+ * The jars one source file uses. [explicitClasses] holds the classes, by their path in the jar
+ * (e.g. `com/example/A.class`), the source uses from each explicit jar. The jdeps plugin records
+ * them only when class usage tracking is on.
+ */
 data class SourceDependencies(
   val explicitJars: Set<String>,
   val implicitJars: Set<String>,
+  val explicitClasses: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -31,10 +36,16 @@ data class SourceDependencies(
  * the jars it uses explicitly, and the indexes of the jars it needs implicitly, each list
  * separated by commas. The indexes refer to the `jar` lines of the same append, so an append
  * writes the path of a jar once, not once per source that uses it.
+ *
+ * When class usage tracking is on, an append also has a `cls` line for each class its sources
+ * use: the index of the class, which counts from 0 like the jars, the index of its jar, and its
+ * path in the jar. The `src` line of a source that uses classes then has a fifth field, the
+ * indexes of those classes.
  */
 object SourceDependenciesFile {
   private const val JAR = "jar"
   private const val SOURCE = "src"
+  private const val CLASS = "cls"
 
   /**
    * The dependencies of each source, from its last record, and of the empty path, from all its
@@ -45,8 +56,10 @@ object SourceDependenciesFile {
       return emptyMap()
     }
     val jars = mutableListOf<String>()
+    val classes = mutableListOf<Pair<String, String>>()
     val explicit = linkedMapOf<String, MutableSet<String>>()
     val implicit = linkedMapOf<String, MutableSet<String>>()
+    val explicitClasses = linkedMapOf<String, MutableMap<String, MutableSet<String>>>()
     // A jar used in several appends has one String, which the sets of every source share.
     val interned = hashMapOf<String, String>()
 
@@ -71,6 +84,7 @@ object SourceDependenciesFile {
           // The jar lines of an append count from 0, so jar 0 starts a new table.
           if (fields[1] == "0") {
             jars.clear()
+            classes.clear()
           }
           check(fields[1] == jars.size.toString()) {
             "$path: jar ${jars.size} expected in: $line"
@@ -79,20 +93,46 @@ object SourceDependenciesFile {
           jars.add(interned.getOrPut(jar) { jar })
         }
 
-        SOURCE -> {
+        CLASS -> {
           check(fields.size == 4) {
-            "$path: a source line has 4 fields, not ${fields.size}, in: $line"
+            "$path: a class line has 4 fields, not ${fields.size}, in: $line"
+          }
+          check(fields[1] == classes.size.toString()) {
+            "$path: class ${classes.size} expected in: $line"
+          }
+          val jar =
+            fields[2].toIntOrNull()?.let(jars::getOrNull)
+              ?: error("$path: no jar ${fields[2]} in: $line")
+          classes.add(jar to fields[3])
+        }
+
+        SOURCE -> {
+          check(fields.size == 4 || fields.size == 5) {
+            "$path: a source line has 4 or 5 fields, not ${fields.size}, in: $line"
           }
           val source = fields[1]
           val explicitJars = jarsOf(fields[2], line)
           val implicitJars = jarsOf(fields[3], line)
+          val usedClasses = linkedMapOf<String, MutableSet<String>>()
+          if (fields.size == 5 && fields[4].isNotEmpty()) {
+            fields[4].split(',').forEach { index ->
+              val (jar, cls) =
+                index.toIntOrNull()?.let(classes::getOrNull)
+                  ?: error("$path: no class $index in: $line")
+              usedClasses.getOrPut(jar) { linkedSetOf() }.add(cls)
+            }
+          }
           // The records of the empty path add up.
           if (source.isEmpty() && source in explicit) {
             explicit.getValue(source).addAll(explicitJars)
             implicit.getValue(source).addAll(implicitJars)
+            usedClasses.forEach { (jar, used) ->
+              explicitClasses.getValue(source).getOrPut(jar) { linkedSetOf() }.addAll(used)
+            }
           } else {
             explicit[source] = explicitJars
             implicit[source] = implicitJars
+            explicitClasses[source] = usedClasses
           }
         }
 
@@ -102,7 +142,7 @@ object SourceDependenciesFile {
       }
     }
     return explicit.keys.associateWith {
-      SourceDependencies(explicit.getValue(it), implicit.getValue(it))
+      SourceDependencies(explicit.getValue(it), implicit.getValue(it), explicitClasses.getValue(it))
     }
   }
 
@@ -123,16 +163,37 @@ object SourceDependenciesFile {
     )
   }
 
-  /** The `jar` lines of the jars the sources use, then the record of each source. */
+  /**
+   * The `jar` lines of the jars the sources use, the `cls` lines of the classes they use, then the
+   * record of each source.
+   */
   private fun records(dependencies: Map<String, SourceDependencies>): List<String> {
     val indexes = linkedMapOf<String, Int>()
+    val classIndexes = linkedMapOf<Pair<String, String>, Int>()
 
-    fun indexesOf(jars: Set<String>): String =
-      jars.joinToString(",") { indexes.getOrPut(it) { indexes.size }.toString() }
+    fun indexOf(jar: String): Int = indexes.getOrPut(jar) { indexes.size }
+
+    fun indexesOf(jars: Set<String>): String = jars.joinToString(",") { indexOf(it).toString() }
     val sources =
       dependencies.map { (source, used) ->
-        "$SOURCE\t$source\t${indexesOf(used.explicitJars)}\t${indexesOf(used.implicitJars)}"
+        val record = "$SOURCE\t$source\t${indexesOf(
+          used.explicitJars,
+        )}\t${indexesOf(used.implicitJars)}"
+        if (used.explicitClasses.isEmpty()) {
+          record
+        } else {
+          val classes =
+            used.explicitClasses.flatMap { (jar, paths) ->
+              indexOf(jar)
+              paths.map { classIndexes.getOrPut(jar to it) { classIndexes.size } }
+            }
+          "$record\t${classes.joinToString(",")}"
+        }
       }
-    return indexes.map { (jar, index) -> "$JAR\t$index\t$jar" } + sources
+    return indexes.map { (jar, index) -> "$JAR\t$index\t$jar" } +
+      classIndexes.map { (cls, index) ->
+        "$CLASS\t$index\t${indexes.getValue(cls.first)}\t${cls.second}"
+      } +
+      sources
   }
 }

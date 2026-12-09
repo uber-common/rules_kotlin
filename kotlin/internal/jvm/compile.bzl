@@ -731,6 +731,7 @@ def _run_kt_builder_action(
         ]),
     )
     args.add("--strict_kotlin_deps", toolchains.kt.experimental_strict_kotlin_deps)
+    args.add("--track_class_usage", toolchains.kt.experimental_track_class_usage)
     args.add_all("--classpath", compile_deps.compile_jars)
     args.add("--reduced_classpath_mode", toolchains.kt.experimental_reduce_classpath_mode)
 

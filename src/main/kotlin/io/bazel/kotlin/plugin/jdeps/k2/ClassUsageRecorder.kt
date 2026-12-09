@@ -25,6 +25,9 @@ internal class SourceJars {
 
   /** The jars the source needs implicitly, e.g. for a supertype. */
   val implicit: MutableSet<String> = linkedSetOf()
+
+  /** The classes the source uses from each explicit jar, by their path in the jar. */
+  val explicitClasses: MutableMap<String, MutableSet<String>> = linkedMapOf()
 }
 
 /**
@@ -32,9 +35,12 @@ internal class SourceJars {
  * outside a source file is recorded under the empty path.
  *
  * @param classpath the classpath of the compilation, which the jar of a class resolves to.
+ * @param trackClasses whether to also record the classes each source uses from each explicit jar,
+ *   for per-class compilation avoidance.
  */
 class ClassUsageRecorder(
   private val classpath: List<String>,
+  private val trackClasses: Boolean = false,
 ) {
   private val jarsBySource = linkedMapOf<String, SourceJars>()
 
@@ -151,6 +157,9 @@ class ClassUsageRecorder(
     }
     if (isExplicit) {
       jars.explicit.add(jar)
+      if (trackClasses) {
+        jars.explicitClasses.getOrPut(jar) { linkedSetOf() }.add(binaryClass.substringAfter("!/"))
+      }
     } else {
       jars.implicit.add(jar)
     }
@@ -199,6 +208,13 @@ class ClassUsageRecorder(
       SourceDependencies(
         jars.explicit.mapTo(linkedSetOf()) { classpathEntries.getValue(it) },
         jars.implicit.mapTo(linkedSetOf()) { classpathEntries.getValue(it) },
+        // Two jars can resolve to one classpath entry: their classes add up.
+        jars.explicitClasses.entries.fold(
+          linkedMapOf<String, MutableSet<String>>(),
+        ) { byEntry, (jar, classes) ->
+          byEntry.getOrPut(classpathEntries.getValue(jar)) { linkedSetOf() }.addAll(classes)
+          byEntry
+        },
       )
     }
   }

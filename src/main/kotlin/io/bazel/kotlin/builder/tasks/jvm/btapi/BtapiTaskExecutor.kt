@@ -255,6 +255,7 @@ class BtapiTaskExecutor(
           classpath = runtime.jdepsGenClasspath,
           options =
             listOf("output=$sourceDependencies") +
+              listOfNotNull("track_class_usage=on".takeIf { info.trackClassUsage == "on" }) +
               inputs.classpathList.map { "full_classpath=$it" },
         ),
       )

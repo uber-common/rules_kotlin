@@ -17,6 +17,7 @@ data class CompilationTaskInfo(
   val removeDebugInfo: Boolean = false,
   val preserveDeclarationOrder: Boolean = false,
   val removeDataClassCopyIfConstructorIsPrivate: Boolean = false,
+  val trackClassUsage: String = "off",
 ) {
   companion object {
     @JvmStatic fun builder(): Builder = Builder()
@@ -39,6 +40,7 @@ data class CompilationTaskInfo(
     var primaryOutputPath = model.primaryOutputPath
     val debugList = model.debugList.toMutableList()
     var strictKotlinDeps = model.strictKotlinDeps
+    var trackClassUsage = model.trackClassUsage
     var reducedClasspathMode = model.reducedClasspathMode
     var treatInternalAsPrivateInAbiJar = model.treatInternalAsPrivateInAbiJar
     var removePrivateClassesInAbiJar = model.removePrivateClassesInAbiJar
@@ -98,6 +100,8 @@ data class CompilationTaskInfo(
 
     fun strictKotlinDeps(value: String) = apply { strictKotlinDeps = value }
 
+    fun trackClassUsage(value: String) = apply { trackClassUsage = value }
+
     fun reducedClasspathMode(value: String) = apply { reducedClasspathMode = value }
 
     fun treatInternalAsPrivateInAbiJar(value: Boolean) =
@@ -125,6 +129,7 @@ data class CompilationTaskInfo(
         primaryOutputPath = primaryOutputPath,
         debugList = debugList.toList(),
         strictKotlinDeps = strictKotlinDeps,
+        trackClassUsage = trackClassUsage,
         reducedClasspathMode = reducedClasspathMode,
         treatInternalAsPrivateInAbiJar = treatInternalAsPrivateInAbiJar,
         removePrivateClassesInAbiJar = removePrivateClassesInAbiJar,

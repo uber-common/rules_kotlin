@@ -70,6 +70,7 @@ abstract class KotlinAbstractTestBuilder<T> {
         final List<String> debug = new ArrayList<>();
         final List<String> passthroughFlags = new ArrayList<>();
         String strictKotlinDeps = "";
+        String trackClassUsage = "off";
         boolean treatInternalAsPrivateInAbiJar = false;
         boolean removePrivateClassesInAbiJar = false;
         String apiVersion = "";
@@ -86,6 +87,7 @@ abstract class KotlinAbstractTestBuilder<T> {
             debug.clear();
             passthroughFlags.clear();
             strictKotlinDeps = "";
+            trackClassUsage = "off";
             treatInternalAsPrivateInAbiJar = false;
             removePrivateClassesInAbiJar = false;
             apiVersion = "";
@@ -116,7 +118,8 @@ abstract class KotlinAbstractTestBuilder<T> {
                     removePrivateClassesInAbiJar,
                     false,
                     false,
-                    false);
+                    false,
+                    trackClassUsage);
         }
     }
 

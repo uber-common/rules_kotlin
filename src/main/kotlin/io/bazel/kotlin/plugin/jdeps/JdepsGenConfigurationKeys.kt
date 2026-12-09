@@ -11,6 +11,12 @@ object JdepsGenConfigurationKeys {
   val OUTPUT: CompilerConfigurationKey<String> =
     CompilerConfigurationKey.create(JdepsGenCommandLineProcessor.OUTPUT_OPTION.description)
 
+  /** Whether to record the classes each source uses from each jar. */
+  val TRACK_CLASS_USAGE: CompilerConfigurationKey<Boolean> =
+    CompilerConfigurationKey.create(
+      JdepsGenCommandLineProcessor.TRACK_CLASS_USAGE_OPTION.description,
+    )
+
   /**
    * Full classpath used for compilation (includes all transitive dependencies and stdlib).
    * Used for mapping canonical filesystem paths back to original classpath paths.

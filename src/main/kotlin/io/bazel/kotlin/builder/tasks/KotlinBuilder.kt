@@ -81,6 +81,7 @@ class KotlinBuilder(
       GENERATED_CLASS_JAR("--kapt_generated_class_jar"),
       BUILD_KOTLIN("--build_kotlin"),
       STRICT_KOTLIN_DEPS("--strict_kotlin_deps"),
+      TRACK_CLASS_USAGE("--track_class_usage"),
       REDUCED_CLASSPATH_MODE("--reduced_classpath_mode"),
       INSTRUMENT_COVERAGE("--instrument_coverage"),
       BTAPI_IMPL_CLASSPATH("--btapi_impl_classpath"),
@@ -164,6 +165,7 @@ class KotlinBuilder(
       friendPathsList += argMap.optional(KotlinBuilderFlags.FRIEND_PATHS).orEmpty()
       debugList += argMap.mandatory(KotlinBuilderFlags.DEBUG)
       strictKotlinDeps = argMap.mandatorySingle(KotlinBuilderFlags.STRICT_KOTLIN_DEPS)
+      trackClassUsage = argMap.optionalSingle(KotlinBuilderFlags.TRACK_CLASS_USAGE) ?: "off"
       reducedClasspathMode = argMap.mandatorySingle(KotlinBuilderFlags.REDUCED_CLASSPATH_MODE)
       treatInternalAsPrivateInAbiJar =
         argMap.optionalSingle(KotlinBuilderFlags.ABI_JAR_INTERNAL_AS_PRIVATE) == "true"

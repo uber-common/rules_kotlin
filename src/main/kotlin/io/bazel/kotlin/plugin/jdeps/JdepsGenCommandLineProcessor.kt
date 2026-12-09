@@ -19,6 +19,13 @@ class JdepsGenCommandLineProcessor : CommandLineProcessor {
         "Appends the dependencies of each analyzed source to this file",
         required = true,
       )
+    val TRACK_CLASS_USAGE_OPTION: CliOption =
+      CliOption(
+        "track_class_usage",
+        "<on|off>",
+        "Records the classes each source uses from each jar, for per-class compilation avoidance",
+        required = false,
+      )
     val FULL_CLASSPATH_OPTION: CliOption =
       CliOption(
         "full_classpath",
@@ -35,6 +42,7 @@ class JdepsGenCommandLineProcessor : CommandLineProcessor {
     get() =
       listOf(
         OUTPUT_OPTION,
+        TRACK_CLASS_USAGE_OPTION,
         FULL_CLASSPATH_OPTION,
       )
 
@@ -46,6 +54,10 @@ class JdepsGenCommandLineProcessor : CommandLineProcessor {
     when (option) {
       OUTPUT_OPTION -> {
         configuration.put(JdepsGenConfigurationKeys.OUTPUT, value)
+      }
+
+      TRACK_CLASS_USAGE_OPTION -> {
+        configuration.put(JdepsGenConfigurationKeys.TRACK_CLASS_USAGE, value == "on")
       }
 
       FULL_CLASSPATH_OPTION -> {

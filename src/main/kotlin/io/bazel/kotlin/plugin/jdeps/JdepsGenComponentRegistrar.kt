@@ -17,7 +17,10 @@ class JdepsGenComponentRegistrar : CompilerPluginRegistrar() {
 
   override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
     val classUsageRecorder =
-      ClassUsageRecorder(configuration.getList(JdepsGenConfigurationKeys.FULL_CLASSPATH))
+      ClassUsageRecorder(
+        configuration.getList(JdepsGenConfigurationKeys.FULL_CLASSPATH),
+        trackClasses = configuration.getBoolean(JdepsGenConfigurationKeys.TRACK_CLASS_USAGE),
+      )
     JdepsGenExtension2(classUsageRecorder, configuration).run {
       FirExtensionRegistrarAdapter.registerExtension(JdepsFirExtensions(classUsageRecorder))
       ClassFileFactoryFinalizerExtension.registerExtension(this)

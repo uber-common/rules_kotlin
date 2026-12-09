@@ -319,6 +319,11 @@ public final class KotlinJvmTestBuilder extends KotlinAbstractTestBuilder<JvmCom
             return this;
         }
 
+        public TaskBuilder trackClassUsage(String level) {
+            infoState.trackClassUsage = level;
+            return this;
+        }
+
         public TaskBuilder outputAbiJar() {
             outputs.abijar(instanceRoot().resolve("abi.jar").toAbsolutePath().toString());
             return this;

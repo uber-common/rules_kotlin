@@ -82,6 +82,9 @@ class KotlinJvmTaskExecutor(
                       .notEmpty {
                         plugin(plugins.jdeps) {
                           flag("output", sourceDependencies.toString())
+                          if (info.trackClassUsage == "on") {
+                            flag("track_class_usage", "on")
+                          }
                           inputs.classpathList.forEach {
                             flag("full_classpath", it)
                           }

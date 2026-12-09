@@ -116,6 +116,7 @@ def _kotlin_toolchain_impl(ctx):
         experimental_preserve_declaration_order = ctx.attr.experimental_preserve_declaration_order,
         experimental_remove_data_class_copy_if_constructor_is_private = ctx.attr.experimental_remove_data_class_copy_if_constructor_is_private,
         experimental_strict_kotlin_deps = ctx.attr.experimental_strict_kotlin_deps,
+        experimental_track_class_usage = ctx.attr.experimental_track_class_usage,
         experimental_report_unused_deps = ctx.attr.experimental_report_unused_deps,
         experimental_reduce_classpath_mode = ctx.attr.experimental_reduce_classpath_mode,
         experimental_build_tools_api = build_tools_api,
@@ -276,6 +277,17 @@ _kt_toolchain = rule(
                 "off",
                 "warn",
                 "error",
+            ],
+        ),
+        "experimental_track_class_usage": attr.string(
+            doc = """Enable per-class compilation avoidance. Records which classes each target uses
+            from each explicit dependency, with the SHA-256 of their bytecode, in its jdeps. A build
+            system can then skip recompiling when a dependency changes but the classes used stay
+            the same.""",
+            default = "off",
+            values = [
+                "off",
+                "on",
             ],
         ),
         "experimental_treat_internal_as_private_in_abi_jars": attr.bool(
@@ -469,6 +481,7 @@ def define_kt_toolchain(
         experimental_preserve_declaration_order = False,
         experimental_remove_data_class_copy_if_constructor_is_private = False,
         experimental_strict_kotlin_deps = None,
+        experimental_track_class_usage = None,
         experimental_report_unused_deps = None,
         experimental_reduce_classpath_mode = None,
         experimental_multiplex_workers = None,
@@ -553,6 +566,7 @@ def define_kt_toolchain(
         experimental_multiplex_sandboxing = experimental_multiplex_sandboxing,
         supports_path_mapping = supports_path_mapping,
         experimental_strict_kotlin_deps = experimental_strict_kotlin_deps,
+        experimental_track_class_usage = experimental_track_class_usage,
         experimental_report_unused_deps = experimental_report_unused_deps,
         experimental_reduce_classpath_mode = experimental_reduce_classpath_mode,
         experimental_build_tools_api = experimental_build_tools_api,

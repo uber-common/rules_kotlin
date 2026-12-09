@@ -16,6 +16,7 @@
 package io.bazel.kotlin.builder.tasks.jvm
 
 import com.google.devtools.build.lib.view.proto.Deps
+import com.google.protobuf.ByteString
 import io.bazel.kotlin.builder.toolchain.CompilationStatusException
 import io.bazel.kotlin.builder.toolchain.CompilationTaskContext
 import io.bazel.kotlin.builder.utils.jars.JarOwner
@@ -25,6 +26,8 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.security.MessageDigest
+import java.util.jar.JarFile
 
 object JDepsGenerator {
   internal fun writeJdeps(
@@ -63,12 +66,24 @@ object JDepsGenerator {
     sourceDependencies: Collection<SourceDependencies>,
   ) {
     val explicitJars = sourceDependencies.flatMapTo(LinkedHashSet()) { it.explicitJars }
+    val usedClasses =
+      if (task.info.trackClassUsage == "on") {
+        sourceDependencies.fold(mutableMapOf<String, MutableSet<String>>()) { byJar, source ->
+          source.explicitClasses.forEach { (jar, classes) ->
+            byJar.getOrPut(jar) { sortedSetOf() }.addAll(classes)
+          }
+          byJar
+        }
+      } else {
+        emptyMap()
+      }
     writeJdeps(
       task.outputs.jdeps,
       jdepsOf(
         task.info.label,
         explicitJars,
         sourceDependencies.flatMapTo(LinkedHashSet()) { it.implicitJars },
+        usedClasses,
       ),
     )
     when (task.info.strictKotlinDeps) {
@@ -130,7 +145,8 @@ object JDepsGenerator {
 /**
  * The jdeps of a compilation: the jars the sources use explicitly, and the ones they need only
  * implicitly, e.g. for a supertype. Direct dependencies no source uses are left out, to keep the
- * jdeps small. The builder writes
+ * jdeps small. An explicit jar lists the [usedClasses] the sources use from it, each with the
+ * SHA-256 of its bytecode, for per-class compilation avoidance. The builder writes
  * them from the dependencies of each source, see
  * [io.bazel.kotlin.builder.utils.jars.SourceDependenciesFile], so that a compilation of some of
  * the sources writes the bytes a compilation of all of them writes.
@@ -139,6 +155,7 @@ fun jdepsOf(
   label: String,
   explicitJars: Collection<String>,
   implicitJars: Collection<String>,
+  usedClasses: Map<String, Set<String>> = emptyMap(),
 ): Deps.Dependencies {
   val explicit = explicitJars.toSet()
 
@@ -151,7 +168,20 @@ fun jdepsOf(
     .setPath(jar)
     .build()
   val dependencies =
-    explicit.map { dependency(Deps.Dependency.Kind.EXPLICIT, it) } +
+    explicit.map { jar ->
+      dependency(Deps.Dependency.Kind.EXPLICIT, jar).let { dependency ->
+        val classes = usedClasses[jar]
+        if (classes.isNullOrEmpty()) {
+          dependency
+        } else {
+          dependency
+            .toBuilder()
+            .addAllUsedClasses(
+              usedClassesOf(jar, classes),
+            ).build()
+        }
+      }
+    } +
       implicitJars.distinct().filterNot(explicit::contains).map {
         dependency(Deps.Dependency.Kind.IMPLICIT, it)
       }
@@ -162,3 +192,29 @@ fun jdepsOf(
     .addAllDependency(dependencies.sortedBy { it.path })
     .build()
 }
+
+/**
+ * The classes at [internalPaths] in [jar], sorted by path, each with the SHA-256 of its bytecode.
+ * Opens the jar once for all of them.
+ */
+private fun usedClassesOf(
+  jar: String,
+  internalPaths: Set<String>,
+): List<Deps.UsedClass> =
+  JarFile(jar).use { jarFile ->
+    internalPaths.sorted().mapNotNull { internalPath ->
+      val entry = jarFile.getJarEntry(internalPath) ?: return@mapNotNull null
+      val hash =
+        MessageDigest.getInstance("SHA-256").digest(
+          jarFile.getInputStream(entry).use {
+            it.readAllBytes()
+          },
+        )
+      Deps.UsedClass
+        .newBuilder()
+        .setFullyQualifiedName(internalPath.removeSuffix(".class").replace('/', '.'))
+        .setInternalPath(internalPath)
+        .setHash(ByteString.copyFrom(hash))
+        .build()
+    }
+  }

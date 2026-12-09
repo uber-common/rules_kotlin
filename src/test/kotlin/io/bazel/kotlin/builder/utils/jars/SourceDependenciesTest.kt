@@ -26,6 +26,44 @@ class SourceDependenciesTest {
   }
 
   @Test
+  fun `the per-source file keeps the classes each source uses from each jar`() {
+    val file = Files.createTempDirectory("SourceDependenciesTest").resolve("source_deps")
+    val dependencies =
+      mapOf(
+        "/src/A.kt" to
+          SourceDependencies(
+            setOf("a.jar", "b.jar"),
+            setOf("c.jar"),
+            mapOf("a.jar" to setOf("p/A.class", "p/A${'$'}Inner.class"), "b.jar" to setOf("q/B.class")),
+          ),
+        "/src/B.kt" to SourceDependencies(setOf("b.jar"), emptySet(), mapOf("b.jar" to setOf("q/B.class"))),
+        "/src/C.kt" to SourceDependencies(emptySet(), setOf("c.jar")),
+      )
+
+    SourceDependenciesFile.append(file, dependencies)
+
+    assertThat(SourceDependenciesFile.read(file)).isEqualTo(dependencies)
+  }
+
+  @Test
+  fun `a later append replaces the classes of a source`() {
+    val file = Files.createTempDirectory("SourceDependenciesTest").resolve("source_deps")
+    SourceDependenciesFile.append(
+      file,
+      mapOf("/src/A.kt" to SourceDependencies(setOf("a.jar"), emptySet(), mapOf("a.jar" to setOf("p/Old.class")))),
+    )
+    SourceDependenciesFile.append(
+      file,
+      mapOf("/src/A.kt" to SourceDependencies(setOf("b.jar"), emptySet(), mapOf("b.jar" to setOf("q/New.class")))),
+    )
+
+    assertThat(SourceDependenciesFile.read(file)).containsExactly(
+      "/src/A.kt",
+      SourceDependencies(setOf("b.jar"), emptySet(), mapOf("b.jar" to setOf("q/New.class"))),
+    )
+  }
+
+  @Test
   fun `an append writes the path of a jar once, then one line per source`() {
     val file = Files.createTempDirectory("SourceDependenciesTest").resolve("source_deps")
 
@@ -174,7 +212,7 @@ class SourceDependenciesTest {
     val file = Files.createTempDirectory("SourceDependenciesTest").resolve("source_deps")
     Files.write(file, listOf("jar\t0\ta.jar", "src\t/src/A.kt\t0"))
 
-    assertReadFails(file, "$file: a source line has 4 fields, not 3, in: src\t/src/A.kt\t0")
+    assertReadFails(file, "$file: a source line has 4 or 5 fields, not 3, in: src\t/src/A.kt\t0")
   }
 
   private fun assertReadFails(
