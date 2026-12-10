@@ -115,10 +115,9 @@ def _process_resources(ctx, java_package, manifest_ctx, **_unused_sub_ctxs):
     )
 
 # rules_android releases before the CoverageProcessor stage handle coverage inside their JvmProcessor.
-# With those, _process_jvm runs _process_coverage itself, which then does what that JvmProcessor did.
+# With those, _process_jvm runs _process_coverage itself, which then sets up JaCoCo the same way.
 _HAS_COVERAGE_PROCESSOR = "CoverageProcessor" in _BASE_PROCESSORS
 _JACOCO_RUNNER_CLASS = "com.google.testing.coverage.JacocoCoverageRunner"
-_TEST_RUNNER_CLASS = "com.google.testing.junit.runner.BazelTestRunner"
 
 def _process_coverage(ctx, **sub_ctxs):
     if ctx.configuration.coverage_enabled and _is_kover_enabled(ctx):
@@ -141,8 +140,9 @@ def _process_coverage(ctx, **sub_ctxs):
             name = "coverage_ctx",
             value = struct(
                 deps = [jacocorunner] if coverage_enabled else [],
-                java_start_class = _JACOCO_RUNNER_CLASS if coverage_enabled else _TEST_RUNNER_CLASS,
-                coverage_start_class = _TEST_RUNNER_CLASS if coverage_enabled else None,
+                # Start the target's own test runner (main_class), as the Kover path does.
+                java_start_class = _JACOCO_RUNNER_CLASS if coverage_enabled else ctx.attr.main_class,
+                coverage_start_class = ctx.attr.main_class if coverage_enabled else None,
                 additional_jvm_flags = [],
             ),
         )
