@@ -60,3 +60,28 @@ def _coverage_test(mode):
 coverage_off_test = _coverage_test("off")
 jacoco_test = _coverage_test("jacoco")
 kover_test = _coverage_test("kover")
+
+def _kover_classfiles_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    metadata = [
+        a
+        for a in analysistest.target_actions(env)
+        if any([f.basename.endswith("-kover_metadata.txt") for f in a.outputs.to_list()])
+    ]
+    asserts.equals(env, 1, len(metadata), msg = "one Kover CLI argument file")
+    if len(metadata) == 1:
+        args = metadata[0].content.split("\n")
+        jars = [args[i + 1] for i in range(len(args) - 1) if args[i] == "--classfiles"]
+        asserts.equals(env, ctx.attr.expected_jars, jars, msg = "kt_android_library jars enter the report")
+    return analysistest.end(env)
+
+kover_classfiles_test = analysistest.make(
+    _kover_classfiles_test_impl,
+    attrs = {"expected_jars": attr.string_list(mandatory = True)},
+    config_settings = {
+        "//command_line_option:collect_code_coverage": True,
+        "//command_line_option:extra_toolchains": ["//src/test/starlark/android_local_test:kover_toolchain"],
+        "//command_line_option:instrument_test_targets": False,
+        "//command_line_option:instrumentation_filter": "//src/test/starlark/android_local_test",
+    },
+)

@@ -71,12 +71,21 @@ def _process_jvm(ctx, resources_ctx, **_unused_sub_ctxs):
             # rules_android's finalize exposes the jdeps file in no output group, so without this the
             # unused deps check would only run when something else happened to need the file.
             validation_outputs = _jdeps_validation_outputs(ctx, providers.java.outputs.jdeps),
+            instrumented_files = providers.instrumented_files,
         ),
+    )
+
+def _process_coverage(ctx, jvm_ctx, **_unused_sub_ctxs):
+    """Exposes the Kotlin compile's coverage info, whose metadata files are the jars Kover reports on."""
+    return _ProviderInfo(
+        name = "coverage_ctx",
+        value = struct(providers = [jvm_ctx.instrumented_files]),
     )
 
 PROCESSORS = _processing_pipeline.replace(
     _BASE_PROCESSORS,
     JvmProcessor = _process_jvm,
+    CoverageProcessor = _process_coverage,
 )
 
 _PROCESSING_PIPELINE = _processing_pipeline.make_processing_pipeline(

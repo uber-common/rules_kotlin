@@ -1,7 +1,7 @@
 load("@rules_java//java:java_library.bzl", "java_library")
-load("//kotlin:android.bzl", "kt_android_local_test")
+load("//kotlin:android.bzl", "kt_android_library", "kt_android_local_test")
 load("//kotlin:core.bzl", "define_kt_toolchain")
-load(":coverage_test.bzl", "coverage_off_test", "jacoco_test", "kover_test")
+load(":coverage_test.bzl", "coverage_off_test", "jacoco_test", "kover_classfiles_test", "kover_test")
 
 kt_android_local_test(
     name = "CoverageTest",
@@ -44,4 +44,27 @@ jacoco_test(
 kover_test(
     name = "kover",
     target_under_test = ":CoverageTest",
+)
+
+kt_android_library(
+    name = "CoverageSubject",
+    srcs = ["com/example/CoverageSubject.kt"],
+    custom_package = "com.example",
+    tags = ["manual"],
+)
+
+kt_android_local_test(
+    name = "CoverageSubjectTest",
+    srcs = ["com/example/CoverageTest.kt"],
+    associates = [":CoverageSubject"],
+    custom_package = "com.example",
+    tags = ["manual"],
+    test_class = "com.example.CoverageTest",
+    deps = ["@kotlin_rules_maven_test//:junit_junit"],
+)
+
+kover_classfiles_test(
+    name = "kover_classfiles",
+    expected_jars = ["src/test/starlark/android_local_test/libCoverageSubject.jar"],
+    target_under_test = ":CoverageSubjectTest",
 )
