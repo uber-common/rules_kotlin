@@ -72,7 +72,7 @@ def _kover_classfiles_test_impl(ctx):
     if len(metadata) == 1:
         args = metadata[0].content.split("\n")
         jars = [args[i + 1] for i in range(len(args) - 1) if args[i] == "--classfiles"]
-        asserts.equals(env, ctx.attr.expected_jars, jars, msg = "kt_android_library jars enter the report")
+        asserts.equals(env, sorted(ctx.attr.expected_jars), sorted(jars), msg = "Kotlin and Java library jars enter the report")
     return analysistest.end(env)
 
 kover_classfiles_test = analysistest.make(

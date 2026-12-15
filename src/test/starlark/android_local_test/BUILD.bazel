@@ -60,11 +60,23 @@ kt_android_local_test(
     custom_package = "com.example",
     tags = ["manual"],
     test_class = "com.example.CoverageTest",
-    deps = ["@kotlin_rules_maven_test//:junit_junit"],
+    deps = [
+        ":JavaSubject",
+        "@kotlin_rules_maven_test//:junit_junit",
+    ],
+)
+
+java_library(
+    name = "JavaSubject",
+    srcs = ["com/example/JavaSubject.java"],
+    tags = ["manual"],
 )
 
 kover_classfiles_test(
     name = "kover_classfiles",
-    expected_jars = ["src/test/starlark/android_local_test/libCoverageSubject.jar"],
+    expected_jars = [
+        "src/test/starlark/android_local_test/libCoverageSubject.jar",
+        "src/test/starlark/android_local_test/libJavaSubject.jar",
+    ],
     target_under_test = ":CoverageSubjectTest",
 )

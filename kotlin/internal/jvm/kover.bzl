@@ -38,6 +38,7 @@ load(
     "@bazel_skylib//lib:paths.bzl",
     _paths = "paths",
 )
+load("@rules_java//java:defs.bzl", "JavaInfo")
 load(
     "//kotlin/internal:defs.bzl",
     _TOOLCHAIN_TYPE = "TOOLCHAIN_TYPE",
@@ -142,7 +143,16 @@ def create_kover_metadata_action(
         for dep in deps
         if InstrumentedFilesInfo in dep
     ])
-    metadata_files = depset(transitive = [
+    # Rules other than Kotlin's (android_library, java_library) list no metadata files, so also take each
+    # instrumented direct dependency's runtime jars from its own package.
+    own_jars = [
+        jar
+        for dep in deps
+        if JavaInfo in dep and ctx.coverage_instrumented(dep)
+        for jar in dep[JavaInfo].transitive_runtime_jars.to_list()
+        if jar.owner and jar.owner.repo_name == dep.label.repo_name and jar.owner.package == dep.label.package
+    ]
+    metadata_files = depset(own_jars, transitive = [
         dep[InstrumentedFilesInfo].metadata_files
         for dep in deps
         if InstrumentedFilesInfo in dep
